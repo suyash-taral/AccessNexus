@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appointment Access Dashboard</title>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#ffffff; --ink:#18212d; --muted:#5b6778; --line:#e2e7ee; --soft:#eef2f7;
+  --accent:#2457c5; --accent-soft:#dfe8fb; --warn:#c2410c; --good:#157347;
+  --b1:#bcd0f5; --b2:#8fb0ec; --b3:#5f8be0; --b4:#2f64cf; --b5:#173d94;
+  --shadow:0 1px 2px rgba(16,24,40,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0f141b; --card:#161c26; --ink:#e7ebf1; --muted:#94a0b2; --line:#252e3b; --soft:#1d2531;
+    --accent:#7aa5f5; --accent-soft:#1f2c47; --warn:#fb923c; --good:#4ade80;
+    --b1:#2a3b60; --b2:#3a5590; --b3:#4f74c4; --b4:#6f95e6; --b5:#a9c2f5; --shadow:none; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header.top{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.bar-in{max-width:1200px;margin:0 auto;padding:12px 20px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between}
+.brand{font-weight:650;font-size:17px;letter-spacing:-.2px}
+.brand small{display:block;font-weight:400;font-size:12px;color:var(--muted);letter-spacing:0}
+nav{display:flex;flex-wrap:wrap;gap:7px}
+nav button{font-size:13px;padding:8px 13px;border-radius:8px}
+nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.view{display:none!important}
+.view.active{display:block!important}
+#homeView.active{display:block!important}
+
+.wrap{max-width:1200px;margin:0 auto;padding:22px 20px 60px}
+h2{font-size:16px;margin:0 0 4px;letter-spacing:-.1px}
+.lede{color:var(--muted);font-size:13px;margin:0 0 14px}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.two{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+@media (max-width:520px){.two{grid-template-columns:1fr}.wrap{padding:16px 12px 48px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;box-shadow:var(--shadow)}
+section{margin-top:16px;scroll-margin-top:70px}
+.kpi .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.kpi .v{font-size:30px;font-weight:650;letter-spacing:-.8px;margin:2px 0}
+.kpi .n{color:var(--muted);font-size:12.5px}
+.findings{margin:0;padding:0;list-style:none;counter-reset:f}
+.findings li{counter-increment:f;display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.findings li:first-child{border-top:0;padding-top:0}
+.findings li::before{content:counter(f);width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:650;font-size:12px;display:flex;align-items:center;justify-content:center}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;background:var(--soft);white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{font-weight:650;background:var(--soft)}
+.ci{color:var(--muted);font-size:11.5px}
+.scroll{overflow-x:auto}
+.barrow{display:grid;grid-template-columns:190px 1fr 64px;gap:12px;align-items:center;margin:9px 0;font-size:13.5px}
+.bar{height:14px;background:var(--soft);border-radius:3px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:3px;transform-origin:left center;animation:barGrow .85s cubic-bezier(.2,.75,.25,1) both}
+@keyframes barGrow{from{transform:scaleX(0);opacity:.45}to{transform:scaleX(1);opacity:1}}
+.view.active svg{animation:chartReveal .55s ease-out both}
+.view.active svg rect{transform-box:fill-box;transform-origin:bottom center;animation:columnRise .7s cubic-bezier(.2,.75,.25,1) both}
+.view.active svg path{stroke-dasharray:2400;stroke-dashoffset:2400;animation:drawLine 1.35s ease-out forwards}
+@keyframes chartReveal{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes columnRise{from{transform:scaleY(0);opacity:.35}to{transform:scaleY(1);opacity:1}}
+@keyframes drawLine{to{stroke-dashoffset:0}}
+svg [data-tip]{cursor:crosshair}
+#chartTooltip{position:fixed;z-index:9999;display:none;max-width:290px;padding:10px 12px;
+  color:#f8fafc;background:#202938;border:1px solid #52627a;border-radius:9px;
+  box-shadow:0 8px 28px rgba(0,0,0,.38);font-size:12px;line-height:1.5;
+  pointer-events:none;white-space:normal}
+[title]{cursor:help}
+svg [data-tip]:hover{filter:brightness(1.12);stroke:var(--ink);stroke-width:2}
+.bar>i[title],.stack i[title]{cursor:help}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+}
+.barrow .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.stack{display:flex;height:16px;border-radius:3px;overflow:hidden;background:var(--soft)}
+.stack i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:10px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c);vertical-align:-1px}
+select,input[type=search]{font:inherit;font-size:13.5px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+input[type=search]{min-width:230px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.controls h2{margin:0 8px 0 0}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11.5px;background:var(--soft);color:var(--ink)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn)}
+.pill.ok{background:color-mix(in srgb,var(--good) 15%,transparent);color:var(--good)}
+tr.rec{cursor:pointer}
+tr.rec:hover td{background:var(--soft)}
+tr.sel td{background:var(--accent-soft)}
+button{font:inherit;font-size:13px;padding:6px 13px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{color:#fff;opacity:.9}
+.detail{margin-top:16px;padding:14px;border:1px dashed var(--line);border-radius:8px;background:var(--soft)}
+.detail h3{margin:0 0 6px;font-size:14px}
+.note{color:var(--muted);font-size:12.5px}
+svg text{fill:var(--muted);font-size:11px;font-family:inherit}
+.axis{stroke:var(--line)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 14px;align-items:end}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.form input,.form select{font:inherit;font-size:14px;text-transform:none;letter-spacing:0;font-weight:400;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+.msg{margin-top:10px;font-size:13px}
+.msg.err{color:var(--warn)}
+.msg.ok{color:var(--good)}
+.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+footer{margin-top:28px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+footer b{color:var(--ink)}
+@media (max-width:600px){.barrow{grid-template-columns:120px 1fr 56px}}
+@media print{header.top{position:static}nav,.controls,button,.detail{display:none}body{background:#fff}.card{break-inside:avoid;box-shadow:none}}
+
+/* Nexus-inspired responsive application layout */
+:root{--bg:#f3f5f9;--card:#fff;--ink:#171b2b;--muted:#737d90;--line:#e7eaf0;--soft:#f5f6fa;
+ --accent:#5947d5;--accent-soft:#eeecff;--good:#13a78e;--warn:#f08b39;--shadow:0 2px 8px rgba(24,32,56,.035);
+ --b1:#c8c3ff;--b2:#a79bff;--b3:#8171f0;--b4:#5947d5;--b5:#3c2bb2}
+body{background:var(--bg);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+.app-shell{min-height:100vh;display:flex}
+.sidebar{width:252px;flex:0 0 252px;background:#fff;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;min-height:100vh;position:sticky;top:0;height:100vh}
+.side-brand{height:52px;display:flex;align-items:center;gap:10px;padding:0 8px 18px;font-size:20px;font-weight:750;letter-spacing:-.6px;border-bottom:1px solid var(--line)}
+.brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#7667ed,#4935bd);color:white;font-weight:800}
+.brand-light{color:var(--accent);margin-left:3px}
+.collapse{margin-left:auto;width:27px;height:27px;padding:0;border:0;background:var(--soft);font-size:20px}
+.side-label{font-size:10px;font-weight:750;letter-spacing:1px;color:#9aa2b1;padding:23px 10px 8px}
+.sidebar nav{display:flex;flex-direction:column;gap:4px}
+.sidebar nav button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:0;background:transparent;padding:10px 11px;border-radius:9px;font-size:13px;color:#50596a}
+.sidebar nav button:hover{background:#f6f5ff;color:var(--accent)}
+.sidebar nav button.active{background:#f0efff;color:var(--accent);font-weight:650}
+.nav-icon{width:19px;text-align:center;font-size:17px;color:inherit}
+.tools-label{border-top:1px solid var(--line);margin-top:17px}
+.sidebar-bottom{margin-top:auto}
+.team-chip{display:flex;align-items:center;gap:10px;background:#f6f7fb;padding:11px;border-radius:10px;font-size:12px}
+.team-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#e9e6ff;color:var(--accent);font-size:19px}
+.team-chip small{display:block;color:var(--muted);margin-top:2px}
+.side-foot{font-size:10px;color:#a0a7b4;padding:16px 8px 0}
+.main-shell{min-width:0;flex:1}
+.topbar{height:70px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 32px;position:sticky;top:0;z-index:8}
+.search-wrap{display:flex;align-items:center;gap:10px;width:min(390px,50%);background:#fafbfc;border:1px solid var(--line);border-radius:9px;padding:0 12px;color:#8992a3}
+.search-wrap input{border:0;background:transparent;outline:0;width:100%;min-width:0}
+.top-actions{display:flex;align-items:center;gap:13px;font-size:12px;color:var(--muted)}
+.top-actions button{background:#fff;padding:8px 12px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#18b58e;box-shadow:0 0 0 4px #e5f8f2}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#eeecff;color:var(--accent);font-weight:700}
+.wrap{max-width:1500px;margin:0 auto;padding:30px 34px 56px}
+.page-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:22px}
+.eyebrow{font-size:10px;font-weight:750;letter-spacing:1.25px;color:var(--accent);margin-bottom:5px}
+h1{font-size:27px;line-height:1.2;letter-spacing:-.8px;margin:0}
+.page-sub{font-size:13px;color:var(--muted);margin:7px 0 0}
+.date-chip{background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:12px;color:#626d7e;white-space:nowrap}
+.grid{gap:17px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px}
+.card{border:1px solid var(--line);border-radius:12px;padding:19px;box-shadow:0 2px 9px rgba(31,42,70,.035)}
+.kpi{position:relative;overflow:hidden;min-height:118px}
+.kpi:after{content:"";position:absolute;width:70px;height:70px;border-radius:50%;right:-22px;top:-25px;background:var(--accent-soft);opacity:.65}
+.kpi .l{font-size:10px;letter-spacing:.7px;color:#81899a}
+.kpi .v{font-size:27px;color:#20243a;margin:8px 0 3px}
+.kpi .n{font-size:11px;color:#8a92a2}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.9fr);gap:16px;margin-top:17px}
+.welcome-card{min-height:235px;display:flex;align-items:center;justify-content:space-between;overflow:hidden;position:relative;background:linear-gradient(115deg,#fff 0%,#fbfaff 100%)}
+.welcome-copy{max-width:470px;position:relative;z-index:1}
+.welcome-copy h2{font-size:21px;letter-spacing:-.5px;margin:5px 0 8px}
+.welcome-copy .lede{line-height:1.7;max-width:440px;margin-bottom:17px}
+.welcome-art{width:190px;height:170px;position:relative;flex:0 0 190px;margin-right:12px}
+.art-orbit{position:absolute;border:1px solid #dcd8ff;border-radius:50%;transform:rotate(-24deg)}
+.orbit-one{width:175px;height:105px;top:28px;left:5px}
+.orbit-two{width:145px;height:145px;top:7px;left:19px;border-color:#eeeaff}
+.art-core{position:absolute;left:74px;top:58px;width:52px;height:52px;border-radius:17px;background:linear-gradient(135deg,#8476f4,#4d3bc5);display:grid;place-items:center;color:white;font-size:23px;font-weight:800;box-shadow:0 12px 28px #7568dc55}
+.art-dot{position:absolute;width:12px;height:12px;background:#19b8a2;border:3px solid white;border-radius:50%}
+.dot-one{top:26px;right:25px}.dot-two{bottom:24px;left:25px;background:#f3a24d}
+.quick-card h2{margin-bottom:3px}.quick-card .lede{margin-bottom:10px}
+.quick-card button{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:11px 3px;text-align:left;background:transparent}
+.quick-card button span{color:var(--accent);font-size:17px;width:20px}.quick-card button b{margin-left:auto;color:#a0a7b4}
+section{margin-top:16px}
+section.card.view{margin-top:0}
+.barrow{grid-template-columns:190px 1fr 64px}
+nav button.active{background:#f0efff;border-color:transparent;color:var(--accent)}
+#chartTooltip{background:#20243a;border:1px solid #424967;border-radius:10px;padding:11px 13px;max-width:310px;box-shadow:0 12px 30px #17203a35}
+button.primary{background:var(--accent);border-color:var(--accent)}
+button.primary:hover{color:white;background:#4938bd}
+@media(max-width:900px){.sidebar{width:210px;flex-basis:210px}.wrap{padding:24px 20px}.overview-grid{grid-template-columns:1fr}.welcome-art{opacity:.7}}
+@media(max-width:680px){.sidebar{width:62px;flex-basis:62px;padding:14px 8px}.side-brand{padding:0 4px 16px}.side-brand>span:not(.brand-mark),.collapse,.side-label,.nav-text,.sidebar-bottom{display:none}.sidebar nav button{justify-content:center;padding:12px 5px}.nav-icon{font-size:19px}.topbar{padding:0 13px;height:60px}.live-label{display:none}.top-actions{gap:7px}.top-actions button{font-size:11px;padding:7px}.wrap{padding:21px 13px}.page-heading{align-items:flex-start;flex-direction:column}.date-chip{display:none}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{padding:14px}.kpi .v{font-size:22px}.welcome-art{display:none}.two{grid-template-columns:1fr}.barrow{grid-template-columns:110px 1fr 52px;gap:7px}}
+@media(prefers-color-scheme:dark){:root{--bg:#f3f5f9;--card:#fff;--ink:#171b2b;--muted:#737d90;--line:#e7eaf0;--soft:#f5f6fa}}
+
+/* Final layout normalization: consistent spacing and responsive behaviour */
+html, body { width:100%; max-width:100%; overflow-x:hidden; }
+.app-shell { width:100%; min-height:100vh; align-items:stretch; }
+.sidebar { flex-shrink:0; z-index:10; }
+.main-shell { width:calc(100% - 252px); min-width:0; overflow-x:hidden; }
+.wrap { width:100%; max-width:1440px; min-width:0; margin:0 auto; padding:28px clamp(16px,2.4vw,36px) 52px; }
+.page-heading { width:100%; min-width:0; }
+.page-heading > div:first-child { min-width:0; }
+.page-sub { max-width:760px; line-height:1.5; }
+.card, .overview-grid > *, .grid > *, section { min-width:0; }
+.view.active { display:block!important; }
+.view.active#waits { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+.view.active#waits > .card { width:100%; min-width:0; margin:0; }
+#metricBars { display:grid; width:100%; gap:9px; margin:14px 0 8px; }
+#metricBars .barrow { width:100%; grid-template-columns:minmax(120px, min(22vw,190px)) minmax(60px,1fr) minmax(48px,64px); gap:10px; }
+.barrow > span:first-child { min-width:0; overflow-wrap:anywhere; }
+.barrow .bar { min-width:0; }
+#dist .barrow { grid-template-columns:minmax(120px, min(22vw,190px)) minmax(60px,1fr)!important; gap:10px; }
+.scroll { width:100%; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; }
+.scroll table { min-width:760px; }
+svg { display:block; max-width:100%; height:auto; }
+#bucketChart svg, #trend svg { width:100%; height:auto; }
+#trend { width:100%; overflow:hidden; }
+.controls { min-width:0; }
+.controls select { max-width:100%; }
+.kpis { grid-template-columns:repeat( auto-fit, minmax(min(100%,205px),1fr)); }
+.overview-grid { grid-template-columns:minmax(0,1.65fr) minmax(260px,.9fr); align-items:stretch; }
+.welcome-card, .quick-card { min-width:0; }
+.topbar { min-width:0; gap:12px; }
+.search-wrap { min-width:0; flex:1 1 260px; }
+.top-actions { flex:0 1 auto; min-width:0; }
+#navSearch { min-width:0; width:100%; }
+@media (max-width:1100px) {
+  .sidebar { width:218px; flex-basis:218px; }
+  .main-shell { width:calc(100% - 218px); }
+  .wrap { padding-left:22px; padding-right:22px; }
+  .overview-grid { grid-template-columns:minmax(0,1fr); }
+  .view.active#waits { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:760px) {
+  .sidebar { width:66px; flex-basis:66px; padding:14px 8px; }
+  .main-shell { width:calc(100% - 66px); }
+  .side-brand { justify-content:center; padding:0 0 16px; }
+  .side-brand > span:not(.brand-mark), .collapse, .side-label, .nav-text, .sidebar-bottom { display:none!important; }
+  .sidebar nav button { justify-content:center; padding:12px 4px; }
+  .nav-icon { width:auto; }
+  .topbar { height:auto; min-height:60px; padding:10px 14px; flex-wrap:wrap; }
+  .search-wrap { flex:1 1 100%; order:2; width:100%; }
+  .top-actions { margin-left:auto; }
+  .wrap { padding:22px 16px 42px; }
+  .page-heading { align-items:flex-start; flex-direction:column; gap:8px; }
+  .date-chip { white-space:normal; }
+  .overview-grid { grid-template-columns:minmax(0,1fr); }
+  .welcome-art { opacity:.45; transform:scale(.8); transform-origin:right center; margin-left:-35px; }
+}
+@media (max-width:520px) {
+  .sidebar { width:54px; flex-basis:54px; padding:12px 5px; }
+  .main-shell { width:calc(100% - 54px); }
+  .wrap { padding:18px 11px 34px; }
+  .topbar { padding:9px 10px; }
+  .top-actions { gap:7px; font-size:11px; }
+  .top-actions button { padding:7px 8px; font-size:11px; }
+  .live-label { display:none; }
+  .avatar { width:28px; height:28px; }
+  h1 { font-size:23px; }
+  .page-sub { font-size:12px; }
+  .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .kpi { padding:13px; min-height:106px; }
+  .kpi .v { font-size:22px; overflow-wrap:anywhere; }
+  .card { padding:14px; border-radius:10px; }
+  .controls { align-items:flex-start; flex-direction:column; gap:8px; }
+  .controls select { width:100%; }
+  #metricBars .barrow { grid-template-columns:minmax(88px,112px) minmax(35px,1fr) 48px; gap:7px; font-size:11px; }
+  #dist .barrow { grid-template-columns:minmax(88px,112px) minmax(35px,1fr)!important; gap:7px; font-size:11px; }
+  .bar { height:12px; }
+  .legend { gap:6px 9px; font-size:10.5px; }
+  .welcome-card { min-height:190px; }
+  .welcome-art { display:none; }
+  .quick-card button { font-size:12px; }
+  #chartTooltip { max-width:min(280px,calc(100vw - 78px)); }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation:none!important; transition:none!important; }
+}
+
+/* Full-viewport layout: use available screen space without oversized empty margins */
+.app-shell { width:100%; max-width:none; min-height:100vh; }
+.main-shell { flex:1 1 auto; width:calc(100% - 252px); max-width:none; min-width:0; }
+.wrap { width:100%; max-width:none; margin:0; padding:24px clamp(18px,2vw,32px) 40px; }
+.page-heading { margin-bottom:18px; }
+.overview-grid { grid-template-columns:minmax(0,1.7fr) minmax(300px,.8fr); gap:16px; }
+.kpis { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.view.active#waits { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.view.active#waits > .card { min-width:0; }
+.card { width:100%; }
+#metricBars, #dist, #svcTable, #bucketChart, #trend { width:100%; }
+@media (min-width:1500px) {
+  .wrap { padding-left:34px; padding-right:34px; }
+  .overview-grid { grid-template-columns:minmax(0,1.8fr) minmax(330px,.75fr); }
+}
+@media (max-width:1100px) {
+  .sidebar { width:218px; flex-basis:218px; }
+  .main-shell { width:calc(100% - 218px); }
+  .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .overview-grid { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:760px) {
+  .sidebar { width:66px; flex-basis:66px; }
+  .main-shell { width:calc(100% - 66px); }
+  .wrap { padding:18px 14px 32px; }
+  .view.active#waits { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:520px) {
+  .sidebar { width:54px; flex-basis:54px; }
+  .main-shell { width:calc(100% - 54px); }
+  .wrap { padding:15px 10px 28px; }
+  .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+/* Page-wide motion system */
+@keyframes pageEnter {
+  0% { opacity:0; transform:translateY(14px) scale(.995); filter:blur(2px); }
+  100% { opacity:1; transform:translateY(0) scale(1); filter:blur(0); }
+}
+@keyframes cardEnter {
+  from { opacity:0; transform:translateY(13px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes navPulse {
+  0% { box-shadow:0 0 0 0 rgba(89,71,213,.22); }
+  100% { box-shadow:0 0 0 7px rgba(89,71,213,0); }
+}
+@keyframes softFloat {
+  0%,100% { transform:translateY(0); }
+  50% { transform:translateY(-5px); }
+}
+.view.active {
+  animation:pageEnter .48s cubic-bezier(.2,.75,.25,1) both;
+}
+.view.active > .card,
+.view.active > .grid-item,
+.view.active .kpi,
+.view.active .overview-grid > * {
+  animation:cardEnter .52s cubic-bezier(.2,.75,.25,1) both;
+}
+.view.active > .card:nth-child(2),
+.view.active .kpi:nth-child(2),
+.view.active .overview-grid > *:nth-child(2) { animation-delay:.07s; }
+.view.active > .card:nth-child(3),
+.view.active .kpi:nth-child(3) { animation-delay:.12s; }
+.view.active > .card:nth-child(4),
+.view.active .kpi:nth-child(4) { animation-delay:.17s; }
+.sidebar nav button { transition:background .2s ease,color .2s ease,transform .2s ease; }
+.sidebar nav button:hover { transform:translateX(3px); }
+.sidebar nav button.active { animation:navPulse .45s ease-out; }
+button, .card, .kpi, .quick-card button, .date-chip {
+  transition:box-shadow .22s ease, transform .22s ease, border-color .22s ease, background-color .22s ease;
+}
+.card:hover { box-shadow:0 8px 24px rgba(31,42,70,.065); }
+.kpi:hover { transform:translateY(-3px); box-shadow:0 9px 22px rgba(31,42,70,.08); }
+button:hover { transform:translateY(-1px); }
+button:active { transform:translateY(0) scale(.985); }
+.welcome-art .art-core { animation:softFloat 4s ease-in-out infinite; }
+.topbar { animation:cardEnter .4s ease both; }
+.page-heading { animation:cardEnter .42s ease both; }
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+    scroll-behavior:auto!important;
+  }
+}
+
+/* Hover-activated Antigravity-inspired particle background */
+#ambientParticles{
+  position:fixed; inset:0; width:100%; height:100%;
+  pointer-events:none; z-index:0; opacity:.9;
+}
+.app-shell{position:relative;z-index:1;background:transparent}
+.main-shell{background:transparent}
+.main-content{background:transparent}
+@media (prefers-reduced-motion: reduce){
+  #ambientParticles{display:none}
+}
+</style>
+
+<style>
+
+</style>
+
+
+<style>
+\n
+
+
+.user-identity strong{font-size:12px;color:#22243a;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-identity span{font-size:10px;color:#85899b;margin-top:3px}
+.user-menu button{border:0;border-left:1px solid #e9eaf0;background:transparent;color:#555a70;
+  padding:8px 7px 8px 13px;margin-left:2px;font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap}
+.user-menu button:hover{color:#5143bd}
+@media(max-width:600px){
+ \n 
+ 
+ .user-menu button{padding:7px 6px 7px 9px}
+}
+</style>
+
+
+
+
+
+<style>
+.sidebar-bottom{position:relative;margin-top:auto}
+.side-utility{position:relative;display:flex;flex-direction:column;gap:7px;padding:12px 0 14px;margin-bottom:10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.side-live{display:flex;align-items:center;gap:11px;padding:8px 11px;color:#647087;font-size:12px}
+.side-live .live-dot{width:8px;height:8px;border-radius:50%;background:#12b886;box-shadow:0 0 0 4px #e4f8f1;flex:0 0 8px}
+.side-export,
+.side-export:hover,.side-profile:hover{background:#f5f4ff;color:var(--accent)}
+.side-export .nav-icon{font-size:19px}
+
+
+.side-profile-name b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:135px}
+.side-profile-name small{font-size:10px;color:#8991a1;margin-top:4px}
+
+
+.side-profile-panel[hidden]{display:none}
+
+
+.side-profile-row span{color:#8991a1}
+.side-profile-row b{text-align:right;overflow-wrap:anywhere}
+
+.side-profile-panel form{margin-top:10px}
+
+.side-signout:hover{background:#fff5f5;color:#b42318;border-color:#f0cccc}
+@media(max-width:760px){
+ .sidebar{width:76px;flex-basis:76px;padding:16px 8px}
+ .side-live,.side-export,
+ .side-utility .nav-text,.side-profile-name,.side-live .nav-text{display:none}
+ 
+}
+</style>
+
+
+<style>
+.team-chip{width:100%;border:0;text-align:left;cursor:pointer;color:var(--ink);font:inherit;transition:background .18s,transform .18s;position:relative}
+.team-chip:hover{background:#efedff;transform:translateY(-1px)}
+.team-chip:focus-visible{outline:3px solid rgba(101,85,217,.28);outline-offset:2px}
+.team-chip .nav-text{display:flex;flex-direction:column;gap:3px}
+.team-arrow{margin-left:auto;color:#858ba0;font-size:16px;transition:transform .18s}
+.team-chip:hover .team-arrow{transform:translate(2px,-2px);color:var(--accent)}
+.about-view{padding:28px}
+.about-hero{display:flex;align-items:flex-start;gap:18px;padding:8px 0 26px;border-bottom:1px solid var(--line)}
+.about-mark{width:54px;height:54px;flex:0 0 54px;border-radius:16px;background:#eeecff;color:var(--accent);display:grid;place-items:center;font-size:26px}
+.about-hero h2{font-size:25px;letter-spacing:-.7px;margin:5px 0 8px}
+.about-hero .lede{max-width:760px;margin:0}
+.about-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+.about-tile{border:1px solid var(--line);border-radius:13px;padding:19px;background:#fff}
+.about-icon{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#f0efff;color:var(--accent);font-size:18px}
+.about-tile h3{font-size:14px;margin:13px 0 7px}
+.about-tile p{font-size:12px;line-height:1.7;color:var(--muted);margin:0}
+.about-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin-top:22px;padding:8px 2px}
+.about-meta div{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-size:12px}
+.about-meta span{color:var(--muted)}
+.about-meta b{text-align:right}
+@media(max-width:680px){.about-grid,.about-meta{grid-template-columns:1fr}.about-view{padding:18px}.about-hero h2{font-size:20px}.about-meta div{flex-direction:column;gap:5px}.about-meta b{text-align:left}}
+</style>
+
+</head>
+<body>
+
+
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="side-brand"><span class="brand-mark">N</span><span>Access<span class="brand-light">Nexus</span></span>
+      <button class="collapse" id="sideToggle" aria-label="Collapse sidebar">‹</button>
+    </div>
+    <div class="side-label">GENERAL</div>
+    <nav aria-label="Main navigation">
+      <button class="active" data-view="homeView"><span class="nav-icon">▦</span><span class="nav-text">Dashboard</span></button>
+      <button data-view="findings"><span class="nav-icon">✦</span><span class="nav-text">Key Findings</span></button>
+      <button data-view="compare"><span class="nav-icon">▤</span><span class="nav-text">Service Analysis</span></button>
+      <button data-view="waits"><span class="nav-icon">◷</span><span class="nav-text">Waiting Analysis</span></button>
+      <button data-view="capacity"><span class="nav-icon">▥</span><span class="nav-text">Capacity</span></button>
+      <button data-view="gaps"><span class="nav-icon">◇</span><span class="nav-text">Data Quality</span></button>
+    </nav>
+    <div class="side-label tools-label">TOOLS</div>
+    <nav aria-label="Tools">
+      <button data-view="add"><span class="nav-icon">＋</span><span class="nav-text">Add Appointment</span></button>
+      <button data-view="records"><span class="nav-icon">▣</span><span class="nav-text">Booking Records</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="side-utility">
+        <div class="side-live"><span class="live-dot"></span><span class="nav-text">Live dashboard</span></div>
+        <button class="side-export" id="topExport" type="button"><span class="nav-icon">↓</span><span class="nav-text">Export records</span></button>
+      </div>
+      <div class="side-foot">Social Service Analytics</div>
+    </div>
+    <script>
+    (() => {
+      const username = {{ username|tojson }};
+      const created = {{ account_created|tojson }};
+      const initials = username.trim().split(/\\s+/).filter(Boolean).slice(0,2).map(x => x[0]).join('').toUpperCase() || 'U';
+      const avatar = document.getElementById('userAvatar');
+      const name = document.getElementById('userName');
+      const uname = document.getElementById('panelUsername');
+      const cdate = document.getElementById('panelCreated');
+      if (avatar) avatar.textContent = initials;
+      if (name) name.textContent = username;
+      if (uname) uname.textContent = username;
+      if (cdate) cdate.textContent = created || 'Not available';
+      const toggle = document.getElementById('profileToggle');
+      const panel = document.getElementById('profilePanel');
+      if (toggle && panel) {
+        toggle.addEventListener('click', e => {
+          e.stopPropagation();
+          panel.hidden = !panel.hidden;
+          toggle.setAttribute('aria-expanded', String(!panel.hidden));
+        });
+        panel.addEventListener('click', e => e.stopPropagation());
+        document.addEventListener('click', () => { panel.hidden = true; toggle.setAttribute('aria-expanded','false'); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { panel.hidden = true; toggle.setAttribute('aria-expanded','false'); }});
+      }
+    })();
+    </script>
+  </aside>
+  <div class="main-shell">
+    <header class="topbar">
+      <div class="search-wrap"><span>⌕</span><input id="navSearch" type="search" placeholder="Search dashboard sections..." aria-label="Search dashboard sections"></div>
+      
+    </header>
+<main class="wrap"><div id="sub" hidden></div><div id="gen" hidden></div>
+  <div class="page-heading">
+    <div><div class="eyebrow">SOCIAL SERVICE OPERATIONS</div><h1 id="pageTitle">Dashboard</h1><p class="page-sub" id="pageSub">Appointment access, service demand and capacity at a glance.</p></div>
+    <div class="date-chip">◷ <span id="dateRange">Reporting period</span></div>
+  </div>
+  <div id="homeView" class="view active">
+    <div class="grid kpis" id="kpis"></div>
+    <section class="overview-grid">
+      <div class="card welcome-card">
+        <div class="welcome-copy"><div class="eyebrow">YOUR SERVICE SNAPSHOT</div><h2>Appointment access overview</h2>
+          <p class="lede">Monitor demand, waiting times and service capacity. Select a section from the sidebar to explore the details.</p>
+          <button class="primary" data-view="findings">Explore key findings →</button>
+        </div>
+        <div class="welcome-art"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="art-core">A</div><span class="art-dot dot-one"></span><span class="art-dot dot-two"></span></div>
+      </div>
+      <div class="card quick-card"><h2>Quick access</h2><p class="lede">Jump directly to a task</p>
+        <button data-view="compare"><span>▤</span> Compare services <b>→</b></button>
+        <button data-view="waits"><span>◷</span> Explore waiting times <b>→</b></button>
+        <button data-view="capacity"><span>▥</span> Review capacity <b>→</b></button>
+        <button data-view="add"><span>＋</span> Add an appointment <b>→</b></button>
+      </div>
+    </section>
+  </div>
+
+  <section class="card view" id="findings">
+    <h2>Key findings</h2>
+    <p class="lede">Generated from the computed measures; figures update whenever the data is rebuilt.</p>
+    <ol class="findings" id="insights"></ol>
+  </section>
+
+  <section class="card view" id="compare">
+    <div class="controls">
+      <h2>Service comparison</h2>
+      <select id="metric" aria-label="Metric">
+        <option value="wait_median">Median wait (days)</option>
+        <option value="wait_p90">90th percentile wait (days)</option>
+        <option value="noshow_rate">No-show rate (%)</option>
+        <option value="cancel_rate">Cancellation rate (%)</option>
+        <option value="utilisation">Capacity utilisation (%)</option>
+      </select>
+    </div>
+    <div id="metricBars"></div>
+    <p class="note" id="metricNote"></p>
+    <div class="scroll" style="margin-top:14px"><table id="svcTable"></table></div>
+    <p class="note">Rates use bookings with a recorded outcome as the denominator; brackets show a 95% Wilson confidence interval, so wide brackets flag small samples. Utilisation = slots held (not cancelled) / slots available, over weeks with a capacity record.</p>
+  </section>
+
+  <section id="waits" class="grid two view">
+    <div class="card">
+      <h2>Waiting interval distribution</h2>
+      <p class="lede">Share of each service's bookings by days from request to appointment.</p>
+      <div id="dist"></div><div class="legend" id="distLegend"></div>
+    </div>
+    <div class="card">
+      <h2>No-show rate by length of wait</h2>
+      <p class="lede">All services pooled; whiskers show the 95% confidence interval.</p>
+      <div id="bucketChart"></div>
+    </div>
+  </section>
+
+  <section class="card view" id="capacity">
+    <h2>Weekly capacity utilisation and no-show rate</h2>
+    <p class="lede">Weeks with a capacity record and at least a handful of known outcomes. Utilisation above 100% means the week was overbooked overall.</p>
+    <div id="trend"></div><div class="legend" id="trendLegend"></div>
+  </section>
+
+  <section class="card view" id="gaps">
+    <h2>Data gaps and corrections</h2>
+    <p class="lede">What was wrong in the source files and how each problem was handled.</p>
+    <div class="scroll"><table id="issues"></table></div>
+  </section>
+
+  <section class="card view" id="add">
+    <h2>Add an appointment</h2>
+    <p class="lede">New bookings are saved to the data files and every figure on this page is recalculated. Leave the outcome as "Scheduled" for an upcoming appointment and record it later from the record details.</p>
+    <p class="note" id="addStatic" hidden>This is the read-only copy. Start the live app with <code>python3 run.py serve 8501</code> and open <code>http://127.0.0.1:8501</code> to add appointments.</p>
+    <form class="form" id="addForm" hidden>
+      <label>Service<select id="aService" required></select></label>
+      <label>Client reference<input id="aClient" required maxlength="20" placeholder="e.g. C0123" pattern="[A-Za-z0-9_\-]{1,20}"></label>
+      <label>Request date<input id="aReq" type="date" required></label>
+      <label>Appointment date<input id="aAppt" type="date" required></label>
+      <label>Outcome<select id="aOutcome"><option value="Scheduled">Scheduled (upcoming)</option><option>Attended</option><option>No-show</option><option>Cancelled</option></select></label>
+      <button class="primary" type="submit" id="aSubmit">Add appointment</button>
+    </form>
+    <div class="msg" id="addMsg" role="status"></div>
+  </section>
+
+  <section class="card view" id="records">
+    <h2>Inspect supporting records</h2>
+    <p class="lede">Every figure above can be traced to individual bookings. Select a row to see its raw source rows.</p>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Search booking ID or client reference" aria-label="Search">
+      <select id="fService" aria-label="Service"></select>
+      <select id="fOutcome" aria-label="Outcome">
+        <option value="">All outcomes</option><option>Attended</option><option>No-show</option><option>Cancelled</option><option>Scheduled</option><option>Unknown</option><option>No record</option>
+      </select>
+      <select id="fFlag" aria-label="Flags"><option value="">All records</option><option value="any">With data-quality flags</option></select>
+      <button id="export" class="primary">Export CSV</button>
+      <span class="note" id="count"></span>
+    </div>
+    <div class="scroll"><table id="recs"></table></div>
+    <div class="controls" style="margin-top:12px">
+      <button id="prev">Previous</button><button id="next">Next</button><span class="note" id="page"></span>
+    </div>
+    <div class="detail" id="detail"><span class="note">No record selected.</span></div>
+  </section>
+
+
+  <section class="card view about-view" id="about">
+    <div class="about-hero">
+      <div class="about-mark">✦</div>
+      <div>
+        <div class="eyebrow">PROJECT INFORMATION</div>
+        <h2>Social Service Appointment Access Analysis</h2>
+        <p class="lede">A data-driven application for exploring appointment demand, waiting times, attendance, cancellations and service capacity.</p>
+      </div>
+    </div>
+    <div class="about-grid">
+      <article class="about-tile">
+        <span class="about-icon">◎</span><h3>Project purpose</h3>
+        <p>Understand how appointment access is affected by demand, service capacity, waiting times, cancellations and missed appointments.</p>
+      </article>
+      <article class="about-tile">
+        <span class="about-icon">⌘</span><h3>Technology stack</h3>
+        <p><b>Python</b> for data processing and application logic, <b>Flask</b> for the web application, and <b>SQLite</b> for local data storage.</p>
+      </article>
+      <article class="about-tile">
+        <span class="about-icon">▦</span><h3>Key capabilities</h3>
+        <p>Interactive analytics, service comparisons, waiting-time analysis, capacity utilisation, data-quality checks, appointment entry and booking-record export.</p>
+      </article>
+      <article class="about-tile">
+        <span class="about-icon">◈</span><h3>Dataset</h3>
+        <p>The project uses synthetic appointment and capacity data for reproducible analysis. Results demonstrate the analysis workflow and do not represent a real service organisation.</p>
+      </article>
+    </div>
+    <div class="about-meta">
+      <div><span>Application</span><b>Social Service Appointment Access Analysis</b></div>
+      <div><span>Workspace</span><b>AccessNexus</b></div>
+      <div><span>Environment</span><b>Local web application</b></div>
+      <div><span>Version</span><b>Project build 1.0</b></div>
+    </div>
+  </section>
+
+  <footer>
+    <b>Method.</b> Service labels were normalised with an alias table plus fuzzy matching; repeated booking IDs were collapsed to the latest update; dates were parsed day-first.
+    Wait = appointment date − request date. <b>Data.</b> Synthetic and seeded for reproducibility, so findings illustrate the method and are not conclusions about a real organisation.
+    <span id="gen"></span>
+  </footer>
+</div>
+
+<div id="chartTooltip" role="status" aria-live="polite"></div>
+<script>
+(function setupChartTooltips() {
+  const tip = document.getElementById("chartTooltip");
+  if (!tip) return;
+  let current = null;
+  function findTip(node) {
+    const el = node && node.closest ? node.closest("[data-tip], [title]") : null;
+    if (!el) return null;
+    const svgTitle = el.querySelector && el.querySelector("title");
+    const text = (el.getAttribute("data-tip") && el.getAttribute("data-tip") !== "true")
+      ? el.getAttribute("data-tip")
+      : (el.getAttribute("title") || (svgTitle ? svgTitle.textContent : ""));
+    return text ? {el, text} : null;
+  }
+  function position(e) {
+    const gap=15,w=tip.offsetWidth||260,h=tip.offsetHeight||70;
+    let x=e.clientX+gap,y=e.clientY+gap;
+    if(x+w>innerWidth-8)x=e.clientX-w-gap;
+    if(y+h>innerHeight-8)y=e.clientY-h-gap;
+    tip.style.left=Math.max(8,x)+"px";tip.style.top=Math.max(8,y)+"px";
+  }
+  document.addEventListener("pointerover", e => {
+    const found=findTip(e.target); if(!found)return;
+    current=found.el;tip.textContent=found.text;tip.style.display="block";position(e);
+  });
+  document.addEventListener("pointermove", e => {if(current)position(e);});
+  document.addEventListener("pointerout", e => {
+    if(current && (!e.relatedTarget || !current.contains(e.relatedTarget))){tip.style.display="none";current=null;}
+  });
+})();
+</script>
+<script>
+const D = __DATA__;
+const $ = s => document.querySelector(s);
+const fmt = (v, suf = "") => v === null || v === undefined ? "n/a" : v + suf;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const LIVE = !!D.live;
+// Show one dashboard section at a time; the overview is the initial screen.
+const viewButtons = [...document.querySelectorAll('[data-view]')];
+const views = [...document.querySelectorAll('.view')];
+function showView(id) {
+  // Remove and re-apply the active class so every page replays its entrance and chart animations.
+  views.forEach(v => v.classList.remove('active'));
+  viewButtons.forEach(b => b.classList.toggle('active', b.dataset.view === id));
+  const selected = document.getElementById(id);
+  if (selected) {
+    void selected.offsetWidth;
+    selected.classList.add('active');
+  }
+  const titles = {homeView:"Dashboard",findings:"Key Findings",compare:"Service Analysis",waits:"Waiting Analysis",capacity:"Capacity Analysis",gaps:"Data Quality",add:"Add Appointment",records:"Booking Records",about:"About Project"};
+  $("#pageTitle").textContent = titles[id] || "Dashboard";
+  $("#pageSub").textContent = id === "homeView" ? "Appointment access, service demand and capacity at a glance." : id === "about" ? "Project overview, purpose and technical information." : "Explore detailed measures and supporting information for this section.";
+  if (id === "records" && typeof renderRecords === "function") renderRecords();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+viewButtons.forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+$("#topExport").addEventListener("click", () => { showView("records"); setTimeout(() => $("#export").click(), 0); });
+$("#navSearch").addEventListener("input", e => {
+  const q = e.target.value.trim().toLowerCase();
+  viewButtons.forEach(b => { b.hidden = !!q && !b.textContent.toLowerCase().includes(q); });
+});
+
+async function post(url, body) {
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return { ok: r.ok, data: await r.json().catch(() => ({})) };
+  } catch (e) { return { ok: false, data: { error: "Could not reach the server. Is `python3 run.py serve` still running?" } }; }
+}
+// reload with a changing query so the page always refreshes, focusing the booking that was just changed
+const reloadTo = id => { location.href = `/?added=${encodeURIComponent(id)}&t=${Date.now()}#records`; };
+const ci = c => c ? `<span class="ci">(${c[0]}–${c[1]})</span>` : "";
+const COLORS = ["var(--b1)", "var(--b2)", "var(--b3)", "var(--b4)", "var(--b5)"];
+
+// ---------- header and KPIs
+if ($("#sub")) $("#sub").textContent = `${D.counts.unique_bookings.toLocaleString()} bookings · ${D.range.first} to ${D.range.last} · synthetic data`;
+if ($("#dateRange")) $("#dateRange").textContent = `${D.range.first} — ${D.range.last}`;
+if ($("#gen")) $("#gen").textContent = `Built ${D.generated}.`;
+const o = D.overall;
+$("#kpis").innerHTML = [
+  ["Median wait", fmt(o.wait_median, " days"), `mean ${fmt(o.wait_mean)} · 90th pct ${fmt(o.wait_p90)} days`],
+  ["No-show rate", fmt(o.noshow_rate, "%"), `${o.no_show} of ${o.known_outcomes} with a known outcome`],
+  ["Cancellation rate", fmt(o.cancel_rate, "%"), `${o.cancelled} of ${o.known_outcomes} with a known outcome`],
+  ["Capacity utilisation", fmt(o.utilisation, "%"), `${o.slots_used.toLocaleString()} of ${o.capacity.toLocaleString()} slots held`],
+  ["Effective utilisation", fmt(o.effective_util, "%"), `slots where the client attended`],
+].map(k => `<div class="card kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="n">${k[2]}</div></div>`).join("");
+$("#insights").innerHTML = D.interpretation.map(t => `<li><span>${esc(t)}</span></li>`).join("");
+
+// ---------- service comparison
+const notes = {
+  wait_median: "Days from request to appointment; records with missing or invalid dates are excluded.",
+  wait_p90: "Nine in ten bookings were seen within this many days.",
+  noshow_rate: "No-shows divided by bookings with a recorded outcome.",
+  cancel_rate: "Cancellations divided by bookings with a recorded outcome.",
+  utilisation: "Slots held (not cancelled) divided by slots available.",
+};
+function drawMetric() {
+  const m = $("#metric").value, suf = m.startsWith("wait") ? " d" : "%";
+  const max = Math.max(...D.services.map(s => s[m] ?? 0), 1);
+  $("#metricBars").innerHTML = D.services.slice().sort((a, b) => (b[m] ?? 0) - (a[m] ?? 0)).map(s =>
+    `<div class="barrow"><span>${esc(s.service)}</span><div class="bar"><i title="${esc(s.service)} · ${notes[m]} · Value: ${fmt(s[m])}${suf.trim() === "d" ? " days" : "%"} · Bookings: ${s.bookings}" style="width:${(s[m] ?? 0) / max * 100}%"></i></div><span class="val">${fmt(s[m])}${suf.trim() === "d" ? " d" : "%"}</span></div>`).join("");
+  $("#metricNote").textContent = notes[m];
+}
+$("#metric").onchange = drawMetric; drawMetric();
+
+const cols = [
+  ["Service", s => esc(s.service)], ["Bookings", s => s.bookings],
+  ["Median wait", s => fmt(s.wait_median, " d")], ["P90 wait", s => fmt(s.wait_p90, " d")],
+  ["No-show %", s => fmt(s.noshow_rate) + " " + ci(s.noshow_ci)], ["Cancel %", s => fmt(s.cancel_rate) + " " + ci(s.cancel_ci)],
+  ["Slots", s => s.capacity], ["Utilisation %", s => fmt(s.utilisation)], ["Overbooked weeks", s => s.overbooked_weeks],
+];
+$("#svcTable").innerHTML = "<tr>" + cols.map((c, i) => `<th class="${i ? "num" : ""}">${c[0]}</th>`).join("") + "</tr>" +
+  D.services.map(s => "<tr>" + cols.map((c, i) => `<td class="${i ? "num" : ""}">${c[1](s)}</td>`).join("") + "</tr>").join("") +
+  "<tr class='total'>" + cols.map((c, i) => `<td class="${i ? "num" : ""}">${c[1](D.overall)}</td>`).join("") + "</tr>";
+
+// ---------- wait distribution
+$("#dist").innerHTML = D.services.map(s => {
+  const d = D.dist[s.service], tot = D.buckets.reduce((a, b) => a + d[b], 0) || 1;
+  return `<div class="barrow" style="grid-template-columns:170px 1fr"><span>${esc(s.service)}</span><div class="stack">` +
+    D.buckets.map((b, i) => `<i style="width:${d[b] / tot * 100}%;background:${COLORS[i]}" title="${b}: ${d[b]} bookings (${(d[b] / tot * 100).toFixed(0)}%)"></i>`).join("") + `</div></div>`;
+}).join("");
+$("#distLegend").innerHTML = D.buckets.map((b, i) => `<span style="--c:${COLORS[i]}">${b}</span>`).join("");
+
+// ---------- no-show by wait bucket (bars + CI whiskers)
+(function () {
+  const W = 520, H = 250, L = 38, R = 8, T = 14, B = 44, d = D.by_bucket;
+  const ymax = Math.max(10, ...d.map(x => (x.noshow_ci ? x.noshow_ci[1] : x.noshow_rate) || 0)) * 1.1;
+  const Y = v => T + (1 - v / ymax) * (H - T - B), bw = (W - L - R) / d.length;
+  let g = "";
+  for (let v = 0; v <= ymax; v += 10) g += `<line class="axis" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}%</text>`;
+  d.forEach((x, i) => {
+    const cx = L + bw * i + bw / 2, v = x.noshow_rate ?? 0, w = bw * .5;
+    g += `<rect data-tip="true" x="${cx - w / 2}" y="${Y(v)}" width="${w}" height="${Y(0) - Y(v)}" rx="3" fill="var(--warn)" opacity=".85"><title>Wait: ${x.bucket} · No-show rate: ${fmt(x.noshow_rate)}% · Bookings: ${x.n} · 95% CI: ${x.noshow_ci ? x.noshow_ci.join("–") + "%" : "not available"}</title></rect>`;
+    if (x.noshow_ci) g += `<line x1="${cx}" x2="${cx}" y1="${Y(x.noshow_ci[0])}" y2="${Y(x.noshow_ci[1])}" stroke="var(--ink)" stroke-width="1.5"/>` +
+      `<line x1="${cx - 5}" x2="${cx + 5}" y1="${Y(x.noshow_ci[1])}" y2="${Y(x.noshow_ci[1])}" stroke="var(--ink)" stroke-width="1.5"/>` +
+      `<line x1="${cx - 5}" x2="${cx + 5}" y1="${Y(x.noshow_ci[0])}" y2="${Y(x.noshow_ci[0])}" stroke="var(--ink)" stroke-width="1.5"/>`;
+    g += `<text x="${cx}" y="${H - 24}" text-anchor="middle">${x.bucket}</text><text x="${cx}" y="${H - 10}" text-anchor="middle">n=${x.n}</text>`;
+  });
+  $("#bucketChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="No-show rate by wait length">${g}</svg>`;
+})();
+
+// ---------- weekly trend
+(function () {
+  const W = 1100, H = 250, L = 40, R = 10, T = 10, B = 28, w = D.weekly;
+  if (!w.length) { $("#trend").textContent = "Not enough data."; return; }
+  const ymax = Math.max(100, ...w.map(x => x.utilisation || 0)) * 1.05;
+  const X = i => L + i * (W - L - R) / Math.max(1, w.length - 1), Y = v => T + (1 - v / ymax) * (H - T - B);
+  const line = (k, c) => `<path d="${w.map((x, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(x[k] ?? 0).toFixed(1)).join(" ")}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
+  let g = "";
+  for (let v = 0; v <= ymax; v += 25) g += `<line class="axis" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}%</text>`;
+  g += `<line x1="${L}" x2="${W - R}" y1="${Y(100)}" y2="${Y(100)}" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
+  const step = Math.ceil(w.length / 10);
+  w.forEach((x, i) => { if (i % step === 0) g += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${x.week.slice(5)}</text>`; });
+  w.forEach((x, i) => g += `<circle data-tip="true" cx="${X(i)}" cy="${Y(x.utilisation ?? 0)}" r="4" fill="var(--accent)"><title>Week starting ${x.week} · Capacity utilisation: ${fmt(x.utilisation)}% · No-show rate: ${fmt(x.noshow_rate)}% · Known outcomes: ${x.known}</title></circle>`);
+  $("#trend").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Weekly utilisation and no-show rate">${g}${line("utilisation", "var(--accent)")}${line("noshow_rate", "var(--warn)")}</svg>`;
+  $("#trendLegend").innerHTML = `<span style="--c:var(--accent)">Utilisation</span><span style="--c:var(--warn)">No-show rate</span><span style="--c:var(--muted)">100% capacity (dashed)</span><span>x-axis: week starting (MM-DD)</span>`;
+})();
+
+// ---------- data gaps
+$("#issues").innerHTML = "<tr><th>Issue</th><th class='num'>Records</th><th>How it was handled</th></tr>" +
+  D.issues.map(i => `<tr><td>${esc(i.issue)}</td><td class="num">${i.records}</td><td>${esc(i.handling)}</td></tr>`).join("");
+
+// ---------- record inspector
+const svcs = [...new Set(D.records.map(r => r.service))].sort();
+$("#fService").innerHTML = `<option value="">All services</option>` + svcs.map(s => `<option>${esc(s)}</option>`).join("");
+let page = 0, sel = null, rows = [];
+const PS = 15;
+function filter() {
+  const q = $("#q").value.trim().toLowerCase(), s = $("#fService").value, oc = $("#fOutcome").value, fl = $("#fFlag").value;
+  rows = D.records.filter(r => (!q || r.id.toLowerCase().includes(q) || r.client.toLowerCase().includes(q)) &&
+    (!s || r.service === s) && (!oc || r.outcome === oc) && (!fl || r.flags.length));
+  page = 0; drawRecs();
+}
+function drawRecs() {
+  const pages = Math.max(1, Math.ceil(rows.length / PS));
+  page = Math.min(page, pages - 1);
+  $("#recs").innerHTML = "<tr><th>Booking</th><th>Service</th><th>Requested</th><th>Appointment</th><th class='num'>Wait</th><th>Outcome</th><th>Quality</th></tr>" +
+    rows.slice(page * PS, page * PS + PS).map(r => `<tr class="rec ${sel === r.id ? "sel" : ""}" data-id="${r.id}"><td>${r.id}</td><td>${esc(r.service)}</td><td>${fmt(r.req)}</td><td>${fmt(r.appt)}</td>` +
+      `<td class="num">${fmt(r.wait)}</td><td>${r.outcome}</td><td>${r.flags.length ? `<span class="pill warn">${r.flags.length} flag${r.flags.length > 1 ? "s" : ""}</span>` : `<span class="pill ok">clean</span>`}</td></tr>`).join("");
+  $("#count").textContent = `${rows.length.toLocaleString()} records`;
+  $("#page").textContent = `Page ${page + 1} of ${pages}`;
+  $("#prev").disabled = page === 0; $("#next").disabled = page >= pages - 1;
+  document.querySelectorAll("tr.rec").forEach(tr => tr.onclick = () => { sel = tr.dataset.id; showDetail(sel); drawRecs(); });
+}
+function showDetail(id) {
+  const r = D.records.find(x => x.id === id);
+  $("#detail").innerHTML = `<h3>${r.id} <span class="note">client ${esc(r.client)}</span></h3>
+  <p style="margin:4px 0">Cleaned: <b>${esc(r.service)}</b> · requested ${fmt(r.req)} · appointment ${fmt(r.appt)} · wait ${fmt(r.wait, " days")} · outcome <b>${r.outcome}</b> · slots that week ${fmt(r.slots)}</p>
+  <p style="margin:6px 0">${r.flags.length ? r.flags.map(f => `<span class="pill warn">${esc(f)}</span>`).join(" ") : `<span class="pill ok">no data-quality flags</span>`}</p>
+  <div class="scroll"><table><tr><th>Raw service label</th><th>Raw request date</th><th>Raw appointment date</th><th>Status</th><th>Last updated</th></tr>` +
+    r.raw.map(x => "<tr>" + x.map(v => `<td>${esc(v) || "<i>blank</i>"}</td>`).join("") + "</tr>").join("") + `</table></div>
+  <p class="note" style="margin:8px 0 0">${r.raw_rows > 1 ? `${r.raw_rows} source rows share this booking ID; the latest "last updated" row was kept.` : "Single source row."}</p>` +
+  (LIVE ? `<div class="inline"><label class="note" for="oSel">Record outcome:</label>
+    <select id="oSel"><option>Attended</option><option>No-show</option><option>Cancelled</option></select>
+    <button id="oSave" class="primary">Save outcome</button><span class="msg" id="oMsg"></span></div>` : "");
+  if (LIVE) {
+    const known = ["Attended", "No-show", "Cancelled"];
+    if (known.includes(r.outcome)) $("#oSel").value = r.outcome;
+    $("#oSave").onclick = async () => {
+      $("#oMsg").className = "msg"; $("#oMsg").textContent = "Saving…";
+      const res = await post(`/api/appointments/${encodeURIComponent(r.id)}/outcome`, { outcome: $("#oSel").value });
+      if (!res.ok) { $("#oMsg").className = "msg err"; $("#oMsg").textContent = res.data.error || "Could not save."; return; }
+      sessionStorage.setItem("note", `Outcome for ${r.id} saved as ${res.data.outcome}; figures updated.`);
+      reloadTo(r.id);
+    };
+  }
+}
+$("#export").onclick = () => {
+  const head = ["booking_id", "client_ref", "service", "request_date", "appointment_date", "wait_days", "outcome", "week_capacity", "flags"];
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = [head.join(",")].concat(rows.map(r => [r.id, r.client, r.service, r.req, r.appt, r.wait, r.outcome, r.slots, r.flags.join("; ")].map(q).join(","))).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "filtered_records.csv"; a.click(); URL.revokeObjectURL(a.href);
+};
+["q", "fService", "fOutcome", "fFlag"].forEach(id => $("#" + id).addEventListener("input", filter));
+$("#prev").onclick = () => { page--; drawRecs(); };
+$("#next").onclick = () => { page++; drawRecs(); };
+filter();
+
+// ---------- add appointment (live mode only)
+(function () {
+  $("#addForm").hidden = !LIVE; $("#addStatic").hidden = LIVE;
+  const msg = $("#addMsg"), note = sessionStorage.getItem("note");
+  if (note) { msg.className = "msg ok"; msg.textContent = note; sessionStorage.removeItem("note"); }
+  const added = new URLSearchParams(location.search).get("added");
+  if (added && D.records.some(r => r.id === added)) { $("#q").value = added; filter(); sel = added; showDetail(added); drawRecs(); }
+  if (!LIVE) return;
+  $("#aService").innerHTML = D.services.map(s => `<option>${esc(s.service)}</option>`).join("");
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $("#aReq").value = today; $("#aAppt").value = today;
+  $("#addForm").onsubmit = async e => {
+    e.preventDefault();
+    msg.className = "msg"; msg.textContent = "Saving…"; $("#aSubmit").disabled = true;
+    const res = await post("/api/appointments", {
+      service: $("#aService").value, client_ref: $("#aClient").value.trim(),
+      request_date: $("#aReq").value, appointment_date: $("#aAppt").value, outcome: $("#aOutcome").value,
+    });
+    $("#aSubmit").disabled = false;
+    if (!res.ok) { msg.className = "msg err"; msg.textContent = res.data.error || "Could not save the appointment."; return; }
+    const d = res.data;
+    sessionStorage.setItem("note", `Added ${d.booking_id} (wait ${d.wait_days} days); figures updated.` + (d.warnings && d.warnings.length ? " " + d.warnings.join(" ") : ""));
+    reloadTo(d.booking_id);
+  };
+})();
+</script>
+
+<script>
+(() => {
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion) return;
+
+  const canvas = document.createElement('canvas');
+  canvas.id = 'ambientParticles';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.prepend(canvas);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  let width = 0, height = 0, particles = [];
+  let pointerX = -1000, pointerY = -1000, active = false, raf = 0;
+  let lastMove = 0;
+  const colors = ['37, 87, 220', '78, 92, 224', '111, 75, 190', '46, 105, 235'];
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Stratified grid keeps particles evenly spaced and visually balanced.
+    const columns = Math.max(7, Math.round(width / 105));
+    const rows = Math.max(5, Math.round(height / 105));
+    const cellW = width / columns;
+    const cellH = height / rows;
+    particles = [];
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        const anchorX = (col + .5) * cellW;
+        const anchorY = (row + .5) * cellH;
+        const jitterX = (Math.random() - .5) * cellW * .22;
+        const jitterY = (Math.random() - .5) * cellH * .22;
+        particles.push({
+          x: anchorX + jitterX, y: anchorY + jitterY,
+          homeX: anchorX + jitterX, homeY: anchorY + jitterY,
+          vx: 0, vy: 0,
+          len: 2.2 + Math.random() * 2.2,
+          angle: Math.random() * Math.PI,
+          alpha: .42 + Math.random() * .25,
+          color: colors[(row + col) % colors.length]
+        });
+      }
+    }
+    paintStill();
+  }
+
+  function paintStill() {
+    ctx.clearRect(0, 0, width, height);
+    for (const p of particles) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+      ctx.strokeStyle = `rgba(${p.color},${p.alpha * .42})`;
+      ctx.lineWidth = p.len > 4 ? 2 : 1.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-p.len / 2, 0);
+      ctx.lineTo(p.len / 2, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function animate() {
+    if (!active) { raf = 0; return; }
+    ctx.clearRect(0, 0, width, height);
+    for (const p of particles) {
+      const dx = p.x - pointerX, dy = p.y - pointerY;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const radius = 185;
+      if (dist < radius) {
+        const force = (1 - dist / radius) * 1.05;
+        p.vx += (dx / dist) * force;
+        p.vy += (dy / dist) * force;
+      }
+      // Gentle spring restores each particle to its evenly spaced home position.
+      p.vx += (p.homeX - p.x) * .012;
+      p.vy += (p.homeY - p.y) * .012;
+      p.vx *= .91;
+      p.vy *= .91;
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < -10) p.x = width + 10;
+      if (p.x > width + 10) p.x = -10;
+      if (p.y < -10) p.y = height + 10;
+      if (p.y > height + 10) p.y = -10;
+
+      const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+      const distance = Math.sqrt((p.x - pointerX) ** 2 + (p.y - pointerY) ** 2);
+      const proximity = Math.max(0, 1 - distance / 230);
+      // Particles grow as the cursor approaches, then smoothly return to normal.
+      const sizeBoost = 1 + proximity * 2.2;
+      const particleSize = p.len * sizeBoost;
+      const angle = speed > .08 ? Math.atan2(p.vy, p.vx) : p.angle;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = `rgba(${p.color},${Math.min(.98, p.alpha + proximity * .35 + speed * .13)})`;
+      ctx.lineWidth = (p.len > 4 ? 2.2 : 1.5) * (1 + proximity * 1.5);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-particleSize / 2, 0);
+      ctx.lineTo(particleSize / 2, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+    raf = requestAnimationFrame(animate);
+  }
+
+  function activate(e) {
+    pointerX = e.clientX;
+    pointerY = e.clientY;
+    active = true;
+    lastMove = performance.now();
+    if (!raf) raf = requestAnimationFrame(animate);
+  }
+
+  window.addEventListener('pointermove', activate, {passive:true});
+  window.addEventListener('pointerleave', () => {
+    active = false;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    particles.forEach(p => { p.vx = 0; p.vy = 0; });
+    paintStill();
+  }, {passive:true});
+  window.addEventListener('resize', resize, {passive:true});
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      active = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  });
+  resize();
+})();
+</script>
+
+</body>
+</html>
