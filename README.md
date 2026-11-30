@@ -255,3 +255,30 @@ The app uses `st.secrets` to read credentials. The Atlas URI is never hard-coded
 - The app's live source of truth is MongoDB Atlas; Streamlit local disk is not used to persist new records.
 - Analytics are calculated with the existing cleaning, Pandas and NumPy pipeline from source documents fetched from MongoDB.
 - MongoDB Atlas Network Access `0.0.0.0/0` is convenient for a Streamlit Cloud demo but broad. Use a strong database password and restrict the database user's permissions to the `accessnexus` database.
+
+---
+
+## Production deployment: original AccessNexus dashboard (Flask + MongoDB Atlas)
+
+**Use this deployment path to publish the original custom HTML dashboard. Do not select `streamlit_app.py` as the hosting entry point.** The Streamlit file is an optional prototype interface and has a different layout. The original dashboard is `src/access/templates/dashboard.html` and is served by the Flask application.
+
+### Deploy on Render
+
+1. Push this project to GitHub. Keep `.streamlit/secrets.toml` and `.env` out of GitHub.
+2. In Render, choose **New → Web Service** and connect the `AccessNexus` GitHub repository.
+3. Use the repository root as the Root Directory.
+4. Set Build Command to `pip install -r requirements.txt`.
+5. Set Start Command to `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120`.
+6. Add environment variables:
+   - `MONGODB_URI`: your MongoDB Atlas connection string
+   - `MONGODB_DATABASE`: `accessnexus`
+7. Deploy. The health check endpoint is `/health`.
+
+The Flask application serves the existing HTML template without redesigning it. MongoDB Atlas is the persistent source of truth. The existing CSV cleaning, metrics and analytics pipeline is run against temporary CSV exports of the Atlas source collections. New appointments and outcomes are written to Atlas, then the dashboard data is recalculated.
+
+The app requires the Atlas database user to have read/write access to the `accessnexus` database. Configure Atlas Network Access to permit connections from the hosting provider. Avoid exposing credentials in source code, screenshots, README files, or Git commits. If a credential has been exposed, rotate it in Atlas before deploying.
+
+### Important entry-point distinction
+
+- Original custom dashboard: `app.py` → `src/access/webapp.py` → `src/access/templates/dashboard.html` (deploy this with Render).
+- Streamlit prototype: `streamlit_app.py` (do not use this entry point when the original UI is required).

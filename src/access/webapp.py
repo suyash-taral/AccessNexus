@@ -1,60 +1,93 @@
-"""Live web application (Flask).
+"""Flask application serving the original AccessNexus HTML dashboard.
 
-    GET  /                                  dashboard with the add-appointment form
-    GET  /api/summary                       overall and per-service measures as JSON
-    POST /api/appointments                  add an appointment  {service, client_ref, request_date, appointment_date, outcome?}
-    POST /api/appointments/<id>/outcome     record an outcome   {outcome}
-
-Every change is appended to the source CSVs; the cleaning pipeline, SQLite database and measures are then rebuilt,
-so all figures on the dashboard stay consistent with the data.
+MongoDB Atlas is the persistent source of truth. The existing cleaning,
+metrics and HTML-rendering pipeline is reused without changing the dashboard
+template or its visual design.
 """
+from __future__ import annotations
+
+import datetime as dt
 import os
+import re
+import tempfile
 import threading
 from pathlib import Path
 
-from flask import Flask, jsonify, request, render_template_string
+from flask import Flask, jsonify, render_template_string, request
 
-from . import analytics, cleaning, config, dashboard, ingest, metrics, store
+from . import analytics, cleaning, config, dashboard, metrics, mongo_store
+from .ingest import ValidationError, _date
 
 
-def create_app(data_dir: Path = config.DATA_DIR, output_dir: Path = config.OUTPUT_DIR) -> Flask:
+def create_app() -> Flask:
     app = Flask(__name__, template_folder="templates")
+    lock = threading.RLock()
+
+    uri = os.getenv("MONGODB_URI", "").strip()
+    database_name = os.getenv("MONGODB_DATABASE", "accessnexus").strip() or "accessnexus"
+    if not uri:
+        raise RuntimeError("MONGODB_URI is not configured. Add it to the hosting service environment variables.")
+
+    client, db = mongo_store.get_database(uri, database_name)
+    app.extensions["mongo_client"] = client
+    app.extensions["mongo_db"] = db
+
+    # The existing CSV cleaning pipeline is retained. CSVs are regenerated
+    # from Atlas before each calculation; they are only temporary working files.
+    work_dir = Path(tempfile.mkdtemp(prefix="accessnexus-") )
     state: dict = {}
-    lock = threading.Lock()
-    db_path, static_path = output_dir / "access.db", output_dir / "dashboard.html"
 
     def refresh() -> None:
-        """Rebuild everything from the CSVs (about a third of a second for ~1,500 bookings)."""
-        result = cleaning.clean(data_dir / "requests.csv", data_dir / "attendance.csv", data_dir / "capacity.csv")
-        store.save(result, db_path)
-        m = metrics.compute(result.records, result.capacity)
-        notes = metrics.interpret(m, result.issues)
-        # DEVL practicals: Pandas source profiling and Matplotlib report charts.
-        pandas_profile = analytics.profile_sources(data_dir)
-        chart_paths = analytics.export_charts(m, output_dir / "charts")
-        state.update(result=result, metrics=m,
-                     payload=dashboard.build_payload(m, result, notes),
-                     pandas_profile=pandas_profile, chart_paths=chart_paths)
-        dashboard.render(m, result, notes, static_path)           # keep the exported static copy in sync
+        mongo_store.export_sources_to_csv(db, work_dir)
+        result = cleaning.clean(
+            work_dir / "requests.csv",
+            work_dir / "attendance.csv",
+            work_dir / "capacity.csv",
+        )
+        calculated = metrics.compute(result.records, result.capacity)
+        notes = metrics.interpret(calculated, result.issues)
+        profile = analytics.profile_sources(work_dir)
+        state.update(
+            result=result,
+            metrics=calculated,
+            payload=dashboard.build_payload(calculated, result, notes),
+            pandas_profile=profile,
+        )
 
     refresh()
 
-    def booking(bid: str):
-        return next((r for r in state["result"].records if r["id"] == bid), None)
+    def booking_exists(booking_id: str) -> bool:
+        return db.raw_requests.count_documents({"booking_id": booking_id}) > 0
+
+    def next_booking_id() -> str:
+        ids = db.raw_requests.distinct("booking_id")
+        numbers = [int(match.group(1)) for value in ids
+                   if (match := re.fullmatch(r"BK-(\d+)", str(value)))]
+        return f"BK-{max(numbers, default=0) + 1:05d}"
+
+    def next_integer_id(collection_name: str) -> int:
+        last = db[collection_name].find_one(
+            {"_id": {"$type": "int"}}, sort=[("_id", -1)], projection={"_id": 1}
+        )
+        return int(last["_id"]) + 1 if last else db[collection_name].count_documents({})
 
     @app.get("/")
     def index():
-        rendered = dashboard.render_html(state["payload"], live=True)
         return render_template_string(
-            rendered,
+            dashboard.render_html(state["payload"], live=True),
             username="Guest",
-            account_created="Local workspace"
+            account_created="Cloud workspace",
         )
+
+    @app.get("/health")
+    def health():
+        db.command("ping")
+        return jsonify(status="ok", database=database_name)
 
     @app.get("/api/summary")
     def summary():
-        m = state["metrics"]
-        return jsonify(overall=m["overall"], services=m["services"], wait_effect=m["wait_effect"])
+        data = state["metrics"]
+        return jsonify(overall=data["overall"], services=data["services"], wait_effect=data["wait_effect"])
 
     @app.get("/api/pandas-summary")
     def pandas_summary():
@@ -65,30 +98,77 @@ def create_app(data_dir: Path = config.DATA_DIR, output_dir: Path = config.OUTPU
         return jsonify(state.get("pandas_profile", {}))
 
     @app.post("/api/appointments")
-    def add():
+    def add_appointment():
+        payload = request.get_json(silent=True) or {}
         try:
-            with lock:
-                created = ingest.add_appointment(data_dir, request.get_json(silent=True) or {})
-                refresh()
-        except ingest.ValidationError as e:
-            return jsonify(error=str(e)), 400
-        rec = booking(created["booking_id"])
-        warnings = []
-        if rec and "no capacity row for week" in rec["flags"]:
-            warnings.append(f"No capacity is recorded for the week starting {rec['week']}, "
-                            "so this booking is left out of utilisation figures.")
-        return jsonify(**created, warnings=warnings), 201
+            service = str(payload.get("service") or "").strip()
+            if service not in config.SERVICE_ALIASES:
+                raise ValidationError("Choose one of the listed services.")
+            client_ref = str(payload.get("client_ref") or "").strip()
+            if not re.fullmatch(config.CLIENT_REF_PATTERN, client_ref):
+                raise ValidationError("Client reference must be 1-20 letters, digits, '-' or '_'.")
+            req_date = _date(payload.get("request_date"), "Request date")
+            appt_date = _date(payload.get("appointment_date"), "Appointment date")
+            if appt_date < req_date:
+                raise ValidationError("The appointment date cannot be before the request date.")
+            if (appt_date - req_date).days > 365:
+                raise ValidationError("The appointment is more than a year after the request; please check the dates.")
+            outcome = str(payload.get("outcome") or config.SCHEDULED).strip()
+            allowed = (config.SCHEDULED,) + config.KNOWN_OUTCOMES
+            if outcome not in allowed:
+                raise ValidationError("Outcome must be Scheduled, Attended, No-show or Cancelled.")
 
-    @app.post("/api/appointments/<bid>/outcome")
-    def outcome(bid: str):
-        try:
             with lock:
-                done = ingest.record_outcome(data_dir, bid, (request.get_json(silent=True) or {}).get("outcome", ""))
+                booking_id = next_booking_id()
+                request_doc = {
+                    "_id": next_integer_id("raw_requests"),
+                    "booking_id": booking_id,
+                    "client_ref": client_ref,
+                    "service_label": service,
+                    "request_date": req_date.isoformat(),
+                    "appointment_date": appt_date.isoformat(),
+                    "status": config.PENDING_STATUS if outcome == config.SCHEDULED else "Confirmed",
+                    "last_updated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                }
+                db.raw_requests.insert_one(request_doc)
+                if outcome != config.SCHEDULED:
+                    db.raw_attendance.insert_one({
+                        "_id": next_integer_id("raw_attendance"),
+                        "booking_id": booking_id,
+                        "outcome": outcome,
+                        "outcome_date": appt_date.isoformat(),
+                    })
                 refresh()
-        except ingest.ValidationError as e:
-            return jsonify(error=str(e)), 400
-        except LookupError as e:
-            return jsonify(error=str(e)), 404
-        return jsonify(done)
+                record = next((item for item in state["result"].records if item["id"] == booking_id), None)
+                warnings = []
+                if record and "no capacity row for week" in record["flags"]:
+                    warnings.append(
+                        f"No capacity is recorded for the week starting {record['week']}, "
+                        "so this booking is left out of utilisation figures."
+                    )
+            return jsonify(booking_id=booking_id, wait_days=(appt_date - req_date).days, warnings=warnings), 201
+        except ValidationError as exc:
+            return jsonify(error=str(exc)), 400
+        except Exception as exc:
+            app.logger.exception("Could not save appointment to MongoDB")
+            return jsonify(error="Could not save the appointment. Please try again."), 500
+
+    @app.post("/api/appointments/<booking_id>/outcome")
+    def record_outcome(booking_id: str):
+        payload = request.get_json(silent=True) or {}
+        outcome = str(payload.get("outcome") or "").strip()
+        if outcome not in config.KNOWN_OUTCOMES:
+            return jsonify(error="Outcome must be Attended, No-show or Cancelled."), 400
+        with lock:
+            if not booking_exists(booking_id):
+                return jsonify(error=f"Booking {booking_id} not found."), 404
+            db.raw_attendance.insert_one({
+                "_id": next_integer_id("raw_attendance"),
+                "booking_id": booking_id,
+                "outcome": outcome,
+                "outcome_date": dt.date.today().isoformat(),
+            })
+            refresh()
+        return jsonify(booking_id=booking_id, outcome=outcome)
 
     return app
